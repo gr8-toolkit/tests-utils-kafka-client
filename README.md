@@ -1,340 +1,109 @@
-# GR8Tech.TestUtils.KafkaClient
+# Kafka-Client
 
-Authors: Mykola Panasiuk
+Authors: Mykola Panasiuk, Oleh Remishevskyi, Oleh Kutafin
 
-## TL;DR
-This repository contains primary the source code for building NuGet package to Open Source:
-- **GR8Tech.TestUtils.KafkaClient**
+This is a KafkaClient for integration testing that provides interfaces to interact with KafkaProducer and KafkaConsumer. 
+It is designed for Confluent.Kafka version 1.9.2.
 
-This NuGet developed to communicate with Kafka brokers. It contains: 
-- `KafkaAdminClient : IKafkaAdminClient`
-- `KafkaProducer : IKafkaProducer`
-- `KafkaConsumer : IKafkaConsumer`
+This project provides:
 
-### Key features
+## Main interfaces and classes
 
-#### General
-- Serilog as a logger with Context for each class
-- Ability to read date from a settings json file
-- Support of template variables
+### ICanConsume
 
-#### KafkaAdminClient
-- Support cascade settings
-- Support full range of kafka client config
-- Create default topics from the settings json file
-- Delete default topics from the settings json file
-- Create topic
-- Delete topic
+This interface needed for starting Consumers
 
-#### KafkaProducer
-- Support cascade settings
-- Support full range of kafka client config
-- Produce kafka message in different ways
+Method
+* `public void Assign()` - assigning on topic and start reading messages.
 
-#### KafkaConsumer
-- Support cascade settings
-- Support full range of kafka client config
-- Subscribe or Assigne
-- Configurable internal buffer
-- Ability to filter message after consume and saving to the internal buffer
-- Wait for messages to appear with condition
-- Wait for no message
 
-## Settings file
+### IKafkaConsumer
 
-Settings file might be named either `test-settings.json` or `appsettings.json`. 
+Use this interface to work with Consumer.
+You got two classes which which implements this interface:
 
-### The simplest example for one Producer
+* **KafkaConsumer<TKey, TValue>**
+
+Methods:
+
+* `public string TopicName { get; };`
+* `public ConsumeResult<TKey, TValue>? GetMessage(Func<ConsumeResult<TKey, TValue>, bool> compare);`
+* `public List<ConsumeResult<TKey, TValue>> GetMessages(Func<ConsumeResult<TKey, TValue>, bool> compare);`
+* `public ConsumeResult<TKey, TValue> WaitAndGetMessage(Func<ConsumeResult<TKey, TValue>, bool> compare, int? retries = null, int? timeBetweenRetriesMs = null);`
+* `public List<ConsumeResult<TKey, TValue>> WaitAndGetMessages(Func<ConsumeResult<TKey, TValue>, bool> compare, int? retries = null, int? timeBetweenRetriesMs = null);`
+* `public void WaitForMessage(Func<ConsumeResult<TKey, TValue>, bool> compare, int? retries = null, int? timeBetweenRetriesMs = null);`
+* `public void WaitAndCheckThatMsgIsNotPresent(Func<ConsumeResult<TKey, TValue>, bool> compare, int retries = 10, int timeBetweenRetriesMs = 1000);`
+* `public void RemoveAllMessages();`
+* `public void RemoveMessages(Func<ConsumeResult<TKey, TValue>, bool> compare);`
+* `public void Dispose();`
+
+### IKafkaProducer
+
+Use this interface to work with Producer.
+You got two classes which implements this interface:
+
+* **KafkaProducer<TKey, TValue>**
+
+Methods:
+
+* `public string TopicName { get; }`
+* `public Task<DeliveryResult<TKey, TValue>> ProduceMessage(Message<TKey, TValue> message);`
+* `public Task<DeliveryResult<TKey, TValue>> ProduceMessage(TKey key, TValue message, Headers headers);`
+* `public void Dispose();`
+
+## Configuration
+
+To configure work with KafkaProducer or KafkaConsumer, you have a flexible options test-settings.json.
+
+* You can specify only consumers or only Producers depend on what you need in your tests.
+* You can specify default settings for consumer & producers, and skip editing each consumer or producer.
+* You can specify only topic names and rest will set to default.
+
+For configuration of polling time use separate section in test-settings.json. 
 
 ```json
 {
   "KafkaSettings": {
-    "Producers": {
-      "my-awesome_producer": {
-        "Topic": "my-awesome-topic-local",
-        "Config": {
-          "bootstrap.servers": "localhost:9092"
-        }
-      }
+    "PollingSettings": {
+      "Retries": 60,
+      "TimeBetweenRetriesMs": "1000"
     }
   }
 }
 ```
 
-### The simplest example for one AdminClient, Producer and Consumer
-```json
-{
-  "KafkaSettings": {
-    "TemplateVariables": {
-      "env": "local"
-    },
-    "DefaultClientConfig": {
-      "bootstrap.servers": "localhost:9092"
-    },
-    "AdminClients": {
-      "localhost": {
-        "Topics": [
-          {
-            "Name": "my-awesome-topic-${env}"
-          }
-        ]
-      }
-    },
-    "Consumers": {
-      "my-awesome_consumer": {
-        "Topic": "my-awesome-topic-${env}"
-      }
-    },
-    "Producers": {
-      "my-awesome_producer": {
-        "Topic": "my-awesome-topic-${env}"
-      }
-    }
-  }
-}
-```
-
-### Full example for one AdminClient, Producer and Consumer
-```json
-{
-  "KafkaSettings": {
-    "TemplateVariables": {
-      "env": "local"
-    },
-    "DefaultClientConfig": {
-      "bootstrap.servers": "localhost:9092",
-      "message.max.bytes": "200000000",
-      "security.protocol": "plaintext",
-      "ssl.certificate.location": "",
-      "ssl.ca.location": "",
-      "ssl.key.location": ""
-    },
-    "DefaultConsumerSettings": {
-      "BufferSize": 5000,
-      "WaiterSettings": {
-        "RetryCount": 1,
-        "Interval": "00:00:01"
-      },
-      "SubscribeOverAssign": false,
-      "IndependentConfig": false,
-      "Config": {
-        "group.id": "test-group",
-        "auto.offset.reset": "latest"
-      }
-    },
-    "DefaultProducerSettings": {
-      "IndependentConfig": false,
-      "Config": {
-        "partitioner": "murmur2",
-        "acks": "all",
-        "message.timeout.ms": "20000"
-      }
-    },
-    "AdminClients": {
-      "localhost": {
-        "IndependentConfig": false,
-        "Config": {
-          "bootstrap.servers": "localhost:9092"
-        },
-        "DefaultTopicSettings": {
-          "PartitionCount": 1,
-          "ReplicaCount": 1,
-          "IndependentTopicConfig": false,
-          "TopicConfig": {
-            "cleanup.policy": "delete"
-          }
-        },
-        "Topics": [
-          {
-            "Name": "simple_string_string-${env}",
-            "PartitionCount": 1,
-            "ReplicaCount": 1,
-            "IndependentTopicConfig": false,
-            "TopicConfig": {
-              "cleanup.policy": "delete"
-            }
-          }
-        ]
-      }
-    },
-    "Consumers": {
-      "simple_string_string": {
-        "Topic": "simple_string_string-${env}",
-        "BufferSize": 5000,
-        "WaiterSettings": {
-          "RetryCount": 10,
-          "Interval": "00:00:01"
-        },
-        "SubscribeOverAssign": false,
-        "IndependentConfig": true,
-        "Config": {
-          "bootstrap.servers": "localhost:9092",
-          "group.id": "consumer_group_id",
-          "auto.offset.reset": "latest"
-        }
-      }
-    },
-    "Producers": {
-      "simple_string_string": {
-        "Topic": "simple_string_string-${env}",
-        "IndependentConfig": false,
-        "Config": {
-          "bootstrap.servers": "localhost:9092"
-        }
-      }
-    }
-  }
-}
-```
-
-As you can see above from the full list of settings available to you on all levels, there are a few top-level groups of settings:
-- `TemplateVariables`
-- `DefaultClientConfig`
-- `DefaultConsumerSettings`
-- `DefaultProducerSettings`
-- `AdminClients`
-- `Consumers`
-- `Producers`
-
-Thanks to Nullable types you do NOT need to specify each line of settings, all of them are handled implicitly with default values. Also all settings are based on Confluent.Kafka types:
-
-- `ClientConfig` is a base for:
-  - `AdminClientConfig`
-  - `ConsumerConfig`
-  - `ProducerConfig`
-
-Below you can look at the settings diagram:
-![setting-graph.png](./docs/setting-graph.png)
-
-## Code examples
-All examples below will be shown for next settings json file:
+Full example of KafkaSettings section, if you need to configure everything
 
 ```json
 {
   "KafkaSettings": {
-    "TemplateVariables": {
-      "env": "local"
+    "PollingSettings": {
+      "Retries": 60,
+      "TimeBetweenRetriesMs": "1000"
     },
-    "DefaultClientConfig": {
-      "bootstrap.servers": "localhost:9092"
+    "KafkaConnectionTimeOutTimeSpan": "00:01:00",
+    "CleanUpTopicSettings": {
+      "IsCleanUpEnabled": true,
+      "FromMessageCount": 50000
     },
-    "AdminClients": {
-      "localhost": {
-        "Topics": [
+    "KafkaBrokers": {
+      "local": {
+        "Env": "local",
+        "BootstrapServer": "localhost:9092",
+        "SchemaRegistryUrl": "http://localhost:8081",
+        "KafkaTopics": [
           {
-            "Name": "my-awesome-topic-${env}"
+            "TopicName": "simple_string_string-${env}"
           },
           {
-            "Name": "my-awesome-topic-avro-${env}"
+            "TopicName": "simple_string_object-${env}"
+          },
+          {
+            "TopicName": "simple_string_avro_object-${env}"
           }
         ]
-      }
-    },
-    "Consumers": {
-      "my-awesome-consumer": {
-        "Topic": "my-awesome-topic-${env}"
-      },
-      "my-awesome-avro-consumer": {
-        "Topic": "my-awesome-topic-avro-${env}"
-      }
-    },
-    "Producers": {
-      "my-awesome-producer": {
-        "Topic": "my-awesome-topic-${env}"
-      },
-      "my-awesome-avro-producer": {
-        "Topic": "my-awesome-topic-avro-${env}"
       }
     }
   }
 }
 ```
-
-### KafkaAdminClient examples
-```c#
-var adminClient = new("localhost");
-
-// Create default topics. New topics "my-awesome-topic-local" will be created
-await adminClient.CreateDefaultTopics();
-
-// Create another topic, which is not listed in a settings json file
-var topicName = "my-new-topic"
-await adminClient.CreateTopic(topicName);
-
-// Delete just created topic
-await adminClient.DeleteTopic(topicName);
-```
-
-### KafkaProducer examples
-```c#
-var producerName = "my-awesome-producer";
-var producerAvroName = "my-awesome-avro-producer";
-
-// Create <string, string> producer from the settings json file
-var producer = new KafkaProducer<string, string>(producerName);
-
-// Create <string, object> producer from the settings json file
-var producer = new KafkaProducer<string, object>(producerName);
-
-// Create AVRO producer from the settings json file
-var schemaRegistryClient = new CachedSchemaRegistryClient(
-    new SchemaRegistryConfig{ Url = "http://localhost:8081" });
-
-var producerAvro = new KafkaProducer<string, SimpleAvroClass>(
-    producerAvroName,
-    valueSerializer: new AvroSerializer<SimpleAvroClass>(schemaRegistryClient)
-                     .AsSyncOverAsync());
-
-// Produce simple message
-var key = "myKey";
-var value = "myValue";
-
-var result = await producer.ProduceMessage(key, value);
-```
-
-### KafkaConsumer examples
-```c#
-var consumerName = "my-awesome-consumer";
-var consumerAvroName = "my-awesome-avro-consumer";
-
-// Create <string, string> consumer from the settings json file
-var consumer = new KafkaConsumer<string, string>(consumerName);
-
-// Create <string, object> consumer from the settings json file
-var consumer = new KafkaConsumer<string, object>(consumerName);
-
-// Create AVRO consumer from the settings json file
-var schemaRegistryClient = new CachedSchemaRegistryClient(
-    new SchemaRegistryConfig{ Url = "http://localhost:8081" });
-
-var consumerAvro = new KafkaConsumer<string, SimpleAvroClass>(
-    consumerAvroName,
-    valueDeserializer: new AvroDeserializer<SimpleAvroClass>(schemaRegistryClient)
-                     .AsSyncOverAsync());
-
-// Start consuming
-consumer.Start();
-
-// Add filter for consuming 
-consumer.AddFilter("my-filter", x => x.Message.Key == keyToSearch);
-
-// Remove filter for consuming 
-consumer.RemoveFilter("my-filter");
-
-// Wait and get message 
-var result = await consumer.WaitAndGetMessage(x => x.Message.Key == key);
-
-// Wait and get messages 
-var result = await consumer.WaitAndGetMessages(x => 
-    x.Message.Key == key1 || x.Message.Key == key2);
-
-// Wait and get messages with condition
-var result = await consumer.WaitAndGetMessages(x => 
-    x.Message.Key == key1 || x.Message.Key == key2, 
-    r => r.Count == 2);
-
-// Remove saved masseges from internal buffer
-consumer.RemoveMessages(x => x.Message.Key == key);
-```
-
-

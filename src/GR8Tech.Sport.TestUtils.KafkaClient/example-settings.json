@@ -1,0 +1,39 @@
+{
+  "Serilog": {
+    "MinimumLevel": {
+      "Default": "Information"
+    }
+  },
+  "KafkaSettings": {
+    "PollingSettings": {
+      "Retries": 60, 
+      "TimeBetweenRetriesMs": "1000"
+    },
+    "KafkaConnectionTimeOutTimeSpan": "00:01:00",
+    "CleanUpTopicSettings": {
+      "IsCleanUpEnabled": true,
+      "FromMessageCount": 50000
+    },
+    "KafkaBrokers": {
+      "local": {
+        "Env": "local",
+        "BootstrapServer": "localhost:9092",
+        "SchemaRegistryUrl": "http://localhost:8081",
+        "KafkaTopics": [
+          {
+            "TopicName": "simple_string_string-${env}"
+          },
+          {
+            "TopicName": "simple_string_object-${env}"
+          },
+          {
+            "TopicName": "simple_string_avro_object-${env}"
+          },
+          {
+            "TopicName": "simple_string_protobuf_object-${env}"
+          }
+        ]
+      }
+    }
+  }
+}

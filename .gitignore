@@ -251,5 +251,4 @@ ModelManifest.xml
 **/*.md5sum
 **/deploy-batch.txt
 out/
-/src/BetLab.Sport.DirectFeed/wwwroot/lib/
 .DS_Store
